@@ -3,6 +3,7 @@ import {cloud,dataOrThrow} from './cloud';
 import {reminderAt} from './reminders';
 import {DispatchBudget,dispatchWorkers} from './dispatchBudget';
 import {deliverPush} from './pushDelivery';
+import {countFailure} from './pushFailures';
 
 type Action={id:string;user_id:string;contact_id:string|null;title:string;due_at:string|null;time_specified:number;reminder_minutes:number};
 type Subscription={id:string;user_id:string;subscription_json:Parameters<typeof deliverPush>[0]};
@@ -22,24 +23,26 @@ export async function dispatchIndividualReminders(budget:DispatchBudget){
  const byUser=new Map<string,Subscription[]>();
  for(const sub of subscriptions)byUser.set(sub.user_id,[...(byUser.get(sub.user_id)||[]),sub]);
  const expired=new Set<string>();
+ const failureReasons:Record<string,number>={};
  let sent=0,failed=0,marked=0;
  const batch=await dispatchWorkers(ready,budget,async action=>{
   let delivered=false;
   try{
+   if(!(byUser.get(action.user_id)||[]).length)failureReasons.no_subscription=(failureReasons.no_subscription||0)+1;
    for(const sub of byUser.get(action.user_id)||[]){
     if(!budget.canStart()||expired.has(sub.id))continue;
     try{
      await deliverPush(sub.subscription_json,JSON.stringify({title:action.contact_id&&names.get(action.contact_id)?`Follow up with ${names.get(action.contact_id)}`:'Follow-up reminder',body:action.title,url:'/',tag:action.id}),budget);
      sent++;delivered=true;
-    }catch(cause){const status=(cause as {statusCode?:number}).statusCode;if(status===404||status===410)expired.add(sub.id)}
+    }catch(cause){countFailure(failureReasons,cause);const status=(cause as {statusCode?:number}).statusCode;if(status===404||status===410)expired.add(sub.id)}
    }
    // A failed or deferred delivery must remain pending for the next cron run.
    if(delivered){dataOrThrow(await cloud().from('recall_actions').update({notified_at:new Date().toISOString()}).eq('id',action.id).eq('status','pending').is('notified_at',null).select('id').abortSignal(budget.signal()));marked++}
-  }catch{failed++}
+  }catch{failed++;failureReasons.finalization_failed=(failureReasons.finalization_failed||0)+1}
   if(!delivered)failed++;
  });
  if(expired.size&&budget.canStart(1000)){
   try{dataOrThrow(await cloud().from('recall_push_subscriptions').delete().in('id',[...expired]).select('id').abortSignal(budget.signal()))}catch{ /* Pruning can retry next run. */ }
  }
- return {checked:ready.length,sent,marked,failed,deferred:batch.deferred+eligible.length-ready.length};
+ return {checked:ready.length,sent,marked,failed,deferred:batch.deferred+eligible.length-ready.length,failureReasons};
 }
