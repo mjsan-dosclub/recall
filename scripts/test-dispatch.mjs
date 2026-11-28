@@ -97,7 +97,7 @@ const claim=user_id=>({user_id,summary_date:'2026-11-28',claim_token:'lease-'+us
 const dailyDb=database({recall_push_subscriptions:['a','b'].map(user_id=>({id:'sub-'+user_id,user_id,subscription_json:{endpoint:user_id}}))},[claim('a'),claim('b'),claim('c')]);
 const {dispatchDailySummaries}=load('src/lib/dailySummaryDispatch.ts',{'./cloud':{cloud:()=>dailyDb.db,dataOrThrow},'./dailySummary':{dailySummaryMessage},'./dispatchBudget':{DispatchBudget,dispatchWorkers},'./pushDelivery':{deliverPush:push},'./pushFailures':failureHelpers});
 const summary=await dispatchDailySummaries(new DispatchBudget());assert.equal(summary.sent,1);assert.equal(summary.failed,2);assert.equal(summary.failureReasons.no_subscription,1);
-assert.equal(dailyDb.finishes.find(row=>row.p_user_id==='a').p_delivered,true);assert.equal(dailyDb.finishes.find(row=>row.p_user_id==='b').p_delivered,false);assert.equal(dailyDb.finishes[0].p_claim_token,'lease-a');
+assert.equal(dailyDb.finishes.find(row=>row.p_user_id==='a').p_delivered,true);assert.equal(dailyDb.finishes.find(row=>row.p_user_id==='b').p_delivered,false);assert.equal(dailyDb.finishes.find(row=>row.p_user_id==='a').p_claim_token,'lease-a');
 assert(payloads.some(row=>row.text.tag==='daily-followups-2026-11-28'));
 console.log('PASS summary claim tokens, failure retries, unchanged notification tags and durable success finalization');
 
