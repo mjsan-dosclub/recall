@@ -1,5 +1,7 @@
 import { validSummaryTime } from './dailySummary';
 import { dispatchDailySummaries } from './dailySummaryDispatch';
+import { dispatchIndividualReminders } from './reminderDispatch';
+import { DispatchBudget } from './dispatchBudget';
 import { protectRequest, protectAuth, protectUserBudget, readJsonLimited, securityResponse } from './abuse';
 import { validReminder, reminderAt } from './reminders';
 import { safeFailure } from './serverErrors';
@@ -265,23 +267,16 @@ export async function cloudDispatch(req:NextRequest){
     if(!process.env.CRON_SECRET||req.headers.get('authorization')!==`Bearer ${process.env.CRON_SECRET}`)return error('Unauthorized',401);
     if(!process.env.VAPID_PRIVATE_KEY||!process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY)return error('Web Push is not configured.');
     webpush.setVapidDetails(process.env.VAPID_SUBJECT||'mailto:admin@example.com',process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY,process.env.VAPID_PRIVATE_KEY);
-    const due=dataOrThrow(await cloud().from('recall_actions').select('*').eq('status','pending').eq('time_specified',1).is('notified_at',null).not('due_at','is',null).lte('due_at',new Date(Date.now()+86400000).toISOString()).order('due_at').limit(500)) as Action[];
-    const userIds=[...new Set(due.map(a=>a.user_id))];
-    const settings=userIds.length?dataOrThrow(await cloud().from('recall_user_settings').select('user_id,push_enabled,reminder_minutes').in('user_id',userIds)):[];
-    const settingMap=new Map((settings as {user_id:string;push_enabled:boolean;reminder_minutes:number}[]).map(s=>[s.user_id,s]));
-    const ready=due.filter(a=>{const setting=settingMap.get(a.user_id);return setting?.push_enabled&&reminderAt(a.due_at,a.time_specified!==0,a.reminder_minutes)!==null&&Date.parse(reminderAt(a.due_at,a.time_specified!==0,a.reminder_minutes)!)<=Date.now()}).slice(0,100);
-    const contactIds=[...new Set(ready.map(a=>a.contact_id).filter((id):id is string=>!!id))];
-    const contacts=contactIds.length?dataOrThrow(await cloud().from('recall_contacts').select('id,name').in('id',contactIds)):[];
-    const names=new Map((contacts as {id:string;name:string}[]).map(c=>[c.id,c.name]));
-    let sent=0;
-    for(const action of ready){
-      const subscriptions=dataOrThrow(await cloud().from('recall_push_subscriptions').select('id,subscription_json').eq('user_id',action.user_id));
-      let delivered=false;
-      for(const sub of subscriptions){try{await webpush.sendNotification(sub.subscription_json,JSON.stringify({title:action.contact_id&&names.get(action.contact_id)?`Follow up with ${names.get(action.contact_id)}`:'Follow-up reminder',body:action.title,url:'/',tag:action.id}));sent++;delivered=true}catch(cause){const status=(cause as {statusCode?:number}).statusCode;if(status===404||status===410)dataOrThrow(await cloud().from('recall_push_subscriptions').delete().eq('id',sub.id).select('id'))}}
-      if(delivered)dataOrThrow(await cloud().from('recall_actions').update({notified_at:now()}).eq('id',action.id).eq('status','pending').is('notified_at',null).select('id'));
-    }
-    let dailySummary;
-    try{dailySummary=await dispatchDailySummaries()}catch{console.error('recall_daily_summary_unavailable');dailySummary={unavailable:true}}
-    return response({checked:ready.length,sent,dailySummary});
+    // Finish before pg_net's 30-second HTTP deadline as well as Vercel's 60s
+    // limit. Independent pools ensure a failing alert cannot starve summaries.
+    const started=performance.now(),budget=new DispatchBudget();
+    const [individual,daily]=await Promise.allSettled([dispatchIndividualReminders(budget),dispatchDailySummaries(budget)]);
+    const alerts=individual.status==='fulfilled'?individual.value:{unavailable:true};
+    const dailySummary=daily.status==='fulfilled'?daily.value:{unavailable:true};
+    const durationMs=Math.round(performance.now()-started);
+    const unavailable=individual.status==='rejected'||daily.status==='rejected';
+    const log=unavailable?console.error:(individual.status==='fulfilled'&&individual.value.failed)||(daily.status==='fulfilled'&&daily.value.failed)?console.warn:console.info;
+    log('recall_dispatch_result',JSON.stringify({durationMs,individual:alerts,dailySummary}));
+    return response({...(individual.status==='fulfilled'?individual.value:{checked:0,sent:0,unavailable:true}),dailySummary,durationMs},unavailable?503:200);
   }catch(cause){return fail(cause)}
 }

@@ -15,7 +15,8 @@
     "test:voice-stop": "node --experimental-strip-types scripts/test-voice-stop.mjs",
     "test:daily-summary": "node --experimental-strip-types scripts/test-daily-summary.mjs",
     "benchmark:voice": "node --experimental-strip-types scripts/benchmark-voice-review.mjs",
-    "test:english": "node --experimental-strip-types scripts/test-english-parsing.mjs"
+    "test:english": "node --experimental-strip-types scripts/test-english-parsing.mjs",
+    "test:dispatch": "node --experimental-strip-types scripts/test-dispatch.mjs"
   },
   "dependencies": {
     "@google/genai": "^1.52.0",
