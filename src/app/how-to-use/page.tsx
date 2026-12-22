@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import StoreDownloads from '@/components/StoreDownloads';
 
 export const metadata: Metadata = {
   title: 'How to use Recall',
@@ -75,6 +76,7 @@ export default function HowToUse() {
         </section>
         <section className="site-section" id="devices" aria-labelledby="devices-title">
           <h2 id="devices-title">Using Recall on your devices</h2>
+          <StoreDownloads />
           <div className="site-grid">
             <article className="site-feature"><h3>Website</h3><p>Sign in, tap the microphone and allow browser access when prompted. You can type your note if speech recognition is unavailable. For timed alerts, enable notifications in Recall and in your browser.</p></article>
             <article className="site-feature"><h3>iPhone and Android</h3><p>Open Recall and tap <strong>Speak</strong> to record. Review the result before saving. Allow microphone access for recording and notifications for timed reminders.</p></article>
