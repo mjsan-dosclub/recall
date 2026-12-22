@@ -2,3 +2,22 @@
 @media(max-width:800px){.site-nav{padding:20px}.site-nav nav{display:none}.site-brand{font-size:24px}.site-hero{grid-template-columns:1fr;gap:42px;padding:38px 22px 52px}.recall-site h1{font-size:55px;letter-spacing:-2.8px}.site-lead{font-size:16px}.site-cta{gap:18px;flex-wrap:wrap}.site-demo{max-width:440px;width:100%;margin:0 auto;transform:none}.site-grid{grid-template-columns:1fr}.site-features{grid-template-columns:1fr;gap:15px}.site-section{padding:56px 22px}.site-faq{padding-top:0}.site-final{border-radius:0;margin-bottom:0;padding:48px 22px}.site-footer{padding:30px 22px;flex-direction:column;gap:16px}.site-footer nav{gap:14px 22px}.site-platforms{max-width:350px}.site-promise{padding:45px 22px}.site-demo-mic{gap:16px}.site-wave{font-size:18px;letter-spacing:2px}}
 @media(prefers-reduced-motion:reduce){.site-button{transition:none}}
 @media(max-width:800px){.site-hero{grid-template-columns:minmax(0,1fr)}.site-hero>div{min-width:0}.recall-site h1{font-size:clamp(40px,12vw,55px)}.site-demo{padding:20px}.site-demo-mic{gap:15px}.site-demo-mic>div{flex-shrink:0}.site-wave{font-size:14px;letter-spacing:1px}}
+
+.recall-guide .site-section{max-width:1080px;padding-block:34px;scroll-margin-top:18px}
+.recall-guide .guide-intro{padding-top:56px;padding-bottom:24px}
+.recall-guide .site-lead{max-width:620px}
+.guide-links{display:flex;gap:10px;flex-wrap:wrap;margin-top:24px}
+.guide-links a{background:#e8f2ec;border:1px solid #d9e5db;border-radius:999px;padding:8px 13px;font-size:14px;font-weight:600}
+.guide-links a:hover{background:#dcebe1}
+.guide-steps{list-style:none;padding:0}
+.guide-example{display:flex;flex-direction:column}
+.guide-example blockquote{margin:3px 0 14px;font-size:19px;line-height:1.45}
+.guide-example .guide-timing{color:var(--site-ink);font-weight:700;margin:0 0 7px}
+.guide-note{margin-top:20px;padding:24px 28px;border-radius:21px;background:var(--site-mint)}
+.guide-note p{max-width:770px;color:#425f52}
+.guide-note p:last-child{margin-bottom:0}
+.guide-assistants{margin-top:0}
+.guide-assistants h2{margin-top:0}
+@media(max-width:800px){.recall-guide .guide-intro{padding-top:30px}.recall-guide .site-section{padding-block:24px}.guide-note{padding:21px}}
+.guide-assistant-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:20px 0}
+@media(max-width:800px){.guide-assistant-grid{grid-template-columns:1fr}}
