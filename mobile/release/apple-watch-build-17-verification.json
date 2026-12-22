@@ -1,0 +1,36 @@
+{
+  "version": "1.0.10",
+  "build": 17,
+  "branch": "codex/apple-watch-companion",
+  "verifiedAtUTC": "2026-12-22T17:42:45.704207+00:00",
+  "ipa": "mobile/build/ios/ipa-watch-17/Recall.ipa",
+  "sha256": "51320c48c56c7f9f72c1b84477dba5b07f94b45e29590d4b523251fc9eac2b34",
+  "flutterTestsPassed": 84,
+  "flutterAnalyze": "No issues found",
+  "nativeChecks": [
+    "Watch protocol isolation, validation, Unicode, IST day boundaries and exact date-only label",
+    "Large packet sizing preserves command receipts",
+    "Watch simulator build",
+    "Signed iPhone archive embeds matching Watch app and opaque icons",
+    "iPhone and Watch native symbol UUIDs match",
+    "Exported App Store Connect IPA signatures and distribution profiles verified"
+  ],
+  "simulatorUI": [
+    "signed-out instructions",
+    "Today and Upcoming lists",
+    "full long-action detail scroll",
+    "completion immediately removes item",
+    "five-minute snooze command queued",
+    "native text entry and note command queued",
+    "three commands verified in durable simulator storage",
+    "date-only Any time label verified after fix",
+    "queued commands retained after app reinstall/relaunch"
+  ],
+  "notYetVerified": [
+    "physical WatchConnectivity delivery and server sync",
+    "physical Watch dictation microphone/accuracy",
+    "physical five-minute notification delivery and mirroring"
+  ],
+  "uploadedToTestFlight": false,
+  "publicReleaseChanged": false
+}

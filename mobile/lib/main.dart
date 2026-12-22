@@ -15,6 +15,7 @@ import 'onboarding_art.dart';
 import 'recall_ui.dart';
 import 'reminder_time.dart';
 import 'account_settings.dart';
+import 'watch_companion.dart';
 
 const ink = Color(0xff173c34),
     mint = Color(0xffe9f4ed),
@@ -115,6 +116,7 @@ class Root extends StatefulWidget {
 
 class _RootState extends State<Root> with WidgetsBindingObserver {
   late final RecallApi api;
+  late final WatchCompanion watch;
   String? userId, userName;
   List<RecallAction> actions = [];
   List<RecallContact> contacts = [];
@@ -187,11 +189,49 @@ class _RootState extends State<Root> with WidgetsBindingObserver {
     reminders.addListener(reminderChanged);
     reminders.onNotificationAction = refreshNotificationActions;
     api = widget.client ?? RecallApi(null);
+    watch = WatchCompanion(
+      storage: storage,
+      reminders: reminders,
+      activeAccount: () => userId,
+      onChanged: refreshNotificationActions,
+    );
+    watch.addListener(watchChanged);
+    watch.start();
     bootstrap();
   }
 
   void reminderChanged() {
     if (mounted) setState(() {});
+    if (userId != null) {
+      unawaited(
+        watch
+            .synchronize(
+              userId!,
+              actions.where((a) => !pendingUpdates.containsKey(a.id)).toList(),
+            )
+            .catchError((_) {}),
+      );
+    }
+  }
+
+  void watchChanged() {
+    if (mounted) setState(() {});
+  }
+
+  void openWatchNote(WatchNote draft) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => CapturePage(
+          api: api,
+          contacts: contacts,
+          initialText: draft.text,
+          onSaved: () async {
+            await watch.removeNote(draft.id);
+            await load();
+          },
+        ),
+      ),
+    );
   }
 
   Future<void> refreshNotificationActions() async {
@@ -224,13 +264,18 @@ class _RootState extends State<Root> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     reminders.removeListener(reminderChanged);
     reminders.onNotificationAction = null;
+    watch.removeListener(watchChanged);
+    watch.dispose();
     super.dispose();
   }
 
   Future<void> bootstrap() async {
     final seen = await storage.read(key: 'seen_onboarding_v2');
     final token = await storage.read(key: 'session');
-    if (token == null) await reminders.clear();
+    if (token == null) {
+      await reminders.clear();
+      await watch.disconnect();
+    }
     if (!mounted) return;
     if (seen != 'yes') {
       setState(() {
@@ -249,6 +294,7 @@ class _RootState extends State<Root> with WidgetsBindingObserver {
           await reminders.clear();
           await storage.delete(key: 'session');
           api.token = null;
+          await watch.disconnect();
         } else {
           if (mounted) {
             setState(() {
@@ -300,6 +346,12 @@ class _RootState extends State<Root> with WidgetsBindingObserver {
       userId!,
       nextActions.where((a) => !pendingUpdates.containsKey(a.id)).toList(),
     );
+    await watch
+        .synchronize(
+          account,
+          nextActions.where((a) => !pendingUpdates.containsKey(a.id)).toList(),
+        )
+        .catchError((_) {});
     for (final entry in pendingUpdates.entries.toList()) {
       unawaited(sendUpdate(entry.key, entry.value));
     }
@@ -340,6 +392,7 @@ class _RootState extends State<Root> with WidgetsBindingObserver {
       );
       return;
     }
+    await watch.disconnect();
     try {
       await api.post('logout', {});
     } catch (_) {}
@@ -365,6 +418,7 @@ class _RootState extends State<Root> with WidgetsBindingObserver {
       'password': password,
       'confirmation': 'DELETE',
     });
+    await watch.deleteAccountData();
     await reminders.clear();
     await storage.delete(key: 'session');
     await storage.delete(key: 'pending_updates_$userId');
@@ -517,6 +571,19 @@ class _RootState extends State<Root> with WidgetsBindingObserver {
         bottom: false,
         child: Column(
           children: [
+            if (watch.notes.isNotEmpty)
+              ListTile(
+                tileColor: mint,
+                leading: const Icon(Icons.watch),
+                title: Text(
+                  '${watch.notes.length} Watch note${watch.notes.length == 1 ? '' : 's'} ready',
+                ),
+                subtitle: const Text(
+                  'Review names, dates and reminders before saving.',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => openWatchNote(watch.notes.first),
+              ),
             if (pendingUpdates.isNotEmpty)
               Container(
                 color: mint,
@@ -2206,6 +2273,7 @@ class SettingsPage extends StatelessWidget {
 }
 
 class CapturePage extends StatefulWidget {
+  final String initialText;
   final SpeechInput? speechInput;
   final RecallApi api;
   final List<RecallContact> contacts;
@@ -2213,6 +2281,7 @@ class CapturePage extends StatefulWidget {
   const CapturePage({
     super.key,
     this.speechInput,
+    this.initialText = '',
     required this.api,
     required this.contacts,
     required this.onSaved,
@@ -2235,6 +2304,7 @@ class _CapturePageState extends State<CapturePage> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    note.text = widget.initialText;
     capture = SpeechCapture(
       input: widget.speechInput ?? PhoneSpeechInput(),
       onText: (text) {
