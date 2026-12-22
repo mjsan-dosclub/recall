@@ -1151,6 +1151,20 @@ String formatDue(DateTime? date) => date == null
     ? 'No due date'
     : '${DateFormat('EEE, d MMM · h:mm a').format(tz.TZDateTime.from(date, tz.getLocation('Asia/Kolkata')))} IST';
 
+String formatAnyTime(DateTime date, DateTime now) {
+  final ist = tz.getLocation('Asia/Kolkata');
+  final current = tz.TZDateTime.from(now, ist);
+  final due = tz.TZDateTime.from(date, ist);
+  final today = tz.TZDateTime(ist, current.year, current.month, current.day);
+  final tomorrow = today.add(const Duration(days: 1));
+  final day = DateUtils.isSameDay(due, today)
+      ? 'Today'
+      : DateUtils.isSameDay(due, tomorrow)
+      ? 'Tomorrow'
+      : DateFormat('d MMM').format(due);
+  return '$day · Any time';
+}
+
 class PageHead extends StatelessWidget {
   final String eyebrow, title;
   const PageHead(this.eyebrow, this.title, {super.key});
@@ -1251,6 +1265,10 @@ class ActionCard extends StatelessWidget {
             Text(
               action.timeSpecified && action.dueAt != null
                   ? formatDue(action.dueAt)
+                  : action.kind == 'follow_up' &&
+                        !action.timeSpecified &&
+                        action.dueAt != null
+                  ? formatAnyTime(action.dueAt!, DateTime.now())
                   : 'Reminder time required',
               style: const TextStyle(fontSize: 16, color: muted),
             ),
@@ -1410,6 +1428,16 @@ class ActionCard extends StatelessWidget {
                                   ),
                                 ),
                               ],
+                            )
+                          : action.kind == 'follow_up' &&
+                                !action.timeSpecified &&
+                                action.dueAt != null
+                          ? Text(
+                              formatAnyTime(action.dueAt!, DateTime.now()),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: muted,
+                              ),
                             )
                           : action.status != 'pending'
                           ? Text(
@@ -2770,6 +2798,7 @@ class _ReviewPageState extends State<ReviewPage> {
       draft.dueAt = due;
       draft.timeSpecified = true;
       draft.choices.clear();
+      draft.scheduleWarning = null;
       error = null;
     });
   }
@@ -2982,6 +3011,10 @@ class _ReviewPageState extends State<ReviewPage> {
   }
 
   Future<void> editReminder(_Draft draft) async {
+    if (draft.anyTimeFollowUp) {
+      await pickDate(draft);
+      return;
+    }
     final value = await showModalBottomSheet<int>(
       context: context,
       isScrollControlled: true,
@@ -3092,6 +3125,7 @@ class _ReviewPageState extends State<ReviewPage> {
     _ => '$minutes min before',
   };
   String reminderValue(_Draft draft) {
+    if (draft.anyTimeFollowUp) return 'No alert';
     final label = reminderLabel(draft.reminderMinutes);
     if (draft.dueAt == null || !draft.timeSpecified) return label;
     final at = tz.TZDateTime.from(
@@ -3137,22 +3171,34 @@ class _ReviewPageState extends State<ReviewPage> {
       setState(() => error = 'Enter a short summary.');
       return;
     }
+    final now = DateTime.now();
+    for (final draft in drafts) {
+      if (draft.scheduleWarning != null && draft.dueAt == null) {
+        setState(() => error = draft.scheduleWarning);
+        return;
+      }
+    }
     if (drafts.any(
-      (d) => d.choices.length > 1 || d.dueAt == null || !d.timeSpecified,
+      (d) =>
+          d.choices.length > 1 ||
+          (!d.anyTimeFollowUp && (d.dueAt == null || !d.timeSpecified)),
     )) {
       setState(
         () => error = 'Choose a date and time for every action before saving.',
       );
       return;
     }
-    if (drafts.any((d) => ![0, 10, 30, 60, 1440].contains(d.reminderMinutes))) {
+    if (drafts.any(
+      (d) =>
+          d.timeSpecified && ![0, 10, 30, 60, 1440].contains(d.reminderMinutes),
+    )) {
       setState(
         () => error =
             'Choose a reminder preset or add a separate timed reminder. Your text is kept.',
       );
       return;
     }
-    if (drafts.any((d) => !d.dueAt!.isAfter(DateTime.now()))) {
+    if (drafts.any((d) => d.timeSpecified && !d.dueAt!.isAfter(now))) {
       setState(() => error = 'Choose a future date and time for every action.');
       return;
     }
@@ -3161,7 +3207,9 @@ class _ReviewPageState extends State<ReviewPage> {
       error = null;
     });
     try {
-      if (drafts.isNotEmpty && reminders.ready && !reminders.enabled) {
+      if (drafts.any((d) => d.timeSpecified) &&
+          reminders.ready &&
+          !reminders.enabled) {
         await reminders.requestPermission();
       }
       if (widget.existingAction != null) {
@@ -3171,9 +3219,9 @@ class _ReviewPageState extends State<ReviewPage> {
           'status': 'pending',
           'title': draft.title.text.trim(),
           'kind': draft.kind,
-          'dueAt': draft.dueAt!.toIso8601String(),
-          'timeSpecified': true,
-          'reminderMinutes': draft.reminderMinutes,
+          'dueAt': draft.effectiveDue(now)?.toIso8601String(),
+          'timeSpecified': draft.timeSpecified,
+          'reminderMinutes': draft.timeSpecified ? draft.reminderMinutes : 0,
         });
       } else {
         await widget.api.post('save', {
@@ -3186,9 +3234,9 @@ class _ReviewPageState extends State<ReviewPage> {
                 (d) => {
                   'kind': d.kind,
                   'title': d.title.text.trim(),
-                  'dueAt': d.dueAt?.toIso8601String(),
+                  'dueAt': d.effectiveDue(now)?.toIso8601String(),
                   'timeSpecified': d.timeSpecified,
-                  'reminderMinutes': d.reminderMinutes,
+                  'reminderMinutes': d.timeSpecified ? d.reminderMinutes : 0,
                   'durationMinutes': 30,
                 },
               )
@@ -3427,8 +3475,13 @@ class _ReviewPageState extends State<ReviewPage> {
                   RecallDetailRow(
                     icon: Icons.calendar_today_outlined,
                     label: actionKindLabel(entry.value.kind),
-                    value:
-                        entry.value.dueAt == null || !entry.value.timeSpecified
+                    value: entry.value.anyTimeFollowUp
+                        ? formatAnyTime(
+                            entry.value.effectiveDue(DateTime.now())!,
+                            DateTime.now(),
+                          )
+                        : entry.value.dueAt == null ||
+                              !entry.value.timeSpecified
                         ? 'Set reminder time'
                         : formatDue(entry.value.dueAt),
                     onTap: busy ? null : () => pickDate(entry.value),
@@ -3506,11 +3559,13 @@ class _Draft {
   DateTime? dueAt;
   bool timeSpecified = false;
   int reminderMinutes = 0;
+  String? scheduleWarning;
   final List<DateTime> choices = [];
   _Draft(Map<String, dynamic> json) {
     title = TextEditingController(text: '${json['title'] ?? ''}');
     kind = '${json['kind'] ?? 'follow_up'}';
     dueAt = DateTime.tryParse('${json['dueAt'] ?? ''}');
+    scheduleWarning = json['scheduleWarning'] as String?;
     timeSpecified =
         json['timeSpecified'] == true ||
         (json['timeSpecified'] == null && dueAt != null);
@@ -3520,5 +3575,17 @@ class _Draft {
       if (date != null) choices.add(date);
     }
   }
+  bool get anyTimeFollowUp =>
+      kind == 'follow_up' &&
+      !timeSpecified &&
+      choices.length <= 1 &&
+      (dueAt != null || scheduleWarning == null);
+  DateTime? effectiveDue(DateTime now) {
+    if (dueAt != null || !anyTimeFollowUp) return dueAt;
+    final ist = tz.getLocation('Asia/Kolkata');
+    final today = tz.TZDateTime.from(now, ist);
+    return tz.TZDateTime(ist, today.year, today.month, today.day).toUtc();
+  }
+
   void dispose() => title.dispose();
 }

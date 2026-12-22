@@ -41,7 +41,7 @@ struct WatchProtocolChecks {
     precondition(transport.count < 60_000)
     let bounded = try JSONDecoder().decode(RecallWatchSnapshot.self, from: transport)
     precondition(bounded.receipts.count == 100 && !bounded.actions.isEmpty)
-    precondition(recallWatchTime("2026-12-22T19:00:00Z", timed: false) == "23 Dec · Any time")
+    precondition(recallWatchTime("2026-12-22T19:00:00Z", timed: false, now: now) == "Today · Any time")
     precondition(recallWatchTime("2026-12-22T19:00:00Z") == "23 Dec · 12:30 AM IST")
     print("PASS: Watch protocol account/session isolation, validation, Unicode and ISO dates")
   }

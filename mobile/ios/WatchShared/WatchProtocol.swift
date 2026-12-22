@@ -105,11 +105,18 @@ func recallWatchSnapshotData(_ snapshot: RecallWatchSnapshot) -> Data? {
   return nil
 }
 
-func recallWatchTime(_ value: String?, timed: Bool = true) -> String {
+func recallWatchTime(_ value: String?, timed: Bool = true, now: Date = Date()) -> String {
   guard let date = recallWatchDate(value) else { return "No date" }
   let format = DateFormatter()
   format.locale = Locale(identifier: "en_US_POSIX")
   format.timeZone = TimeZone(identifier: "Asia/Kolkata")!
+  if !timed {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = format.timeZone
+    if calendar.isDate(date, inSameDayAs: now) { return "Today · Any time" }
+    if let tomorrow = calendar.date(byAdding: .day, value: 1, to: now),
+       calendar.isDate(date, inSameDayAs: tomorrow) { return "Tomorrow · Any time" }
+  }
   format.dateFormat = timed ? "d MMM · h:mm a 'IST'" : "d MMM · 'Any time'"
   return format.string(from: date)
 }
