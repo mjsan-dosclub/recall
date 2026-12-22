@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+from ios_device_support import verify_device_support
 
 root = Path(__file__).resolve().parent.parent
 archive = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else root / 'build/ios/archive/Runner.xcarchive'
@@ -14,9 +15,12 @@ if not app.is_dir():
     raise SystemExit(f'Archive app not found: {app}')
 with (app / 'Info.plist').open('rb') as source:
     app_info = plistlib.load(source)
-if app_info.get('UIDeviceFamily') != [1]:
-    raise SystemExit('Archive must target iPhone only (UIDeviceFamily [1]); check all Runner configurations and rebuild.')
-print(f'PASS: iPhone-only {app_info.get("CFBundleShortVersionString")} ({app_info.get("CFBundleVersion")})')
+baseline = json.loads((root / 'release/ios-device-support-baseline.json').read_text())
+try:
+    verify_device_support(app_info, baseline)
+except ValueError as error:
+    raise SystemExit(str(error))
+print(f'PASS: released device families {baseline["UIDeviceFamily"]} retained in {app_info.get("CFBundleShortVersionString")} ({app_info.get("CFBundleVersion")})')
 
 def run(*args):
     return subprocess.run(args, check=True, capture_output=True, text=True).stdout

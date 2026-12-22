@@ -32,5 +32,7 @@
     "physical five-minute notification delivery and mirroring"
   ],
   "uploadedToTestFlight": false,
-  "publicReleaseChanged": false
+  "publicReleaseChanged": false,
+  "appStoreUpload": "Rejected with 90101: build 17 dropped iPad support present in released build 12.",
+  "supersededByBuild": 18
 }

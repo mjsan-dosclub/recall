@@ -1,8 +1,14 @@
 # Recall Apple Watch companion
 
 The first companion supports watchOS 10 or later, including Series 8 on watchOS 26.2.
-The containing iPhone app remains iPhone-only and uses the existing Recall account and backend.
+The containing app retains iPhone and iPad support from released build 12 and uses the existing Recall account and backend.
 No backend or SQL migration is required for this companion.
+
+## Device compatibility
+
+Released Recall 1.0.8 (12) supports both iPhone and iPad (`UIDeviceFamily [1, 2]`). Apple rejected build 17 with error 90101 because it removed iPad support. Build 18 restores both device families and the original iPad orientation settings. Use build 18 for upload.
+
+The archive verifier compares against `mobile/release/ios-device-support-baseline.json`, extracted from released build 12. Update that baseline only from a confirmed released archive; changing it cannot bypass Apple's compatibility rules. Run `python3 tool/test_ios_device_support.py` to verify the regression checks.
 
 ## Included behavior
 
@@ -57,9 +63,9 @@ flutter analyze
 flutter test
 swiftc -module-cache-path /private/tmp/recall-swift-module-cache ios/WatchShared/WatchProtocol.swift tool/test_watch_protocol.swift -o /private/tmp/recall-watch-protocol-test
 /private/tmp/recall-watch-protocol-test
-bash tool/build_ios_release.sh --build-name=1.0.10 --build-number=17 --no-pub
+bash tool/build_ios_release.sh --build-name=1.0.10 --build-number=18 --no-pub
 ```
 
-Use a fresh build number if 17 has already been uploaded. The archive helper verifies the iPhone-only target, opaque icons and native symbols; the companion checks also verify the embedded Watch app, matching versions, and its icon/symbols. Open `mobile/build/ios/archive/Runner.xcarchive` in Xcode Organizer for validation and upload.
+Use a fresh build number if 18 has already been uploaded. The archive helper verifies compatibility with the released device-family baseline, opaque icons and native symbols; the companion checks also verify the embedded Watch app, matching versions, and its icon/symbols. Open `mobile/build/ios/archive/Runner.xcarchive` in Xcode Organizer for validation and upload.
 
 For simulator-only screen checks, stop the installed Watch app and run `python3 tool/seed_watch_simulator.py WATCH_SIMULATOR_UDID`. This writes disposable sample data only inside that simulator's app container. It has no network calls, login credentials, or release-app test bypass. Repeat with `--signed-out` to verify the signed-out screen. Record local queue changes after tapping Complete/Snooze/Send; actual phone acknowledgements and alert delivery remain physical-device checks.
