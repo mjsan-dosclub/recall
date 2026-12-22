@@ -3,15 +3,28 @@ export const googlePlayUrl = 'https://play.google.com/store/apps/details?id=com.
 
 export default function StoreDownloads() {
   return (
-    <div className="site-download" aria-label="Download Recall">
-      <img src="/recall-icon-v2-192.png" width="48" height="48" alt="Recall app icon" />
-      <div>
-        <p>Download Recall</p>
-        <div className="site-store-links">
-          <a href={appStoreUrl}><small>iPhone and iPad</small>App Store</a>
-          <a href={googlePlayUrl}><small>Android</small>Google Play</a>
-        </div>
+    <section className="site-download" aria-label="Download Recall">
+      <p>Download Recall</p>
+      <div className="site-store-links">
+        <a href={appStoreUrl}>
+          <img
+            className="site-app-store-badge"
+            src="/app-store-badge.svg"
+            width="120"
+            height="40"
+            alt="Download on the App Store for iPhone and iPad"
+          />
+        </a>
+        <a href={googlePlayUrl}>
+          <img
+            className="site-google-play-badge"
+            src="/google-play-badge.png"
+            width="646"
+            height="250"
+            alt="Get it on Google Play for Android"
+          />
+        </a>
       </div>
-    </div>
+    </section>
   );
 }
