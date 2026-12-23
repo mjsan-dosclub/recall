@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+from ios_device_support import verify_device_support
 
 root = Path(__file__).resolve().parent.parent
 archive = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else root / 'build/ios/archive/Runner.xcarchive'
@@ -14,9 +15,12 @@ if not app.is_dir():
     raise SystemExit(f'Archive app not found: {app}')
 with (app / 'Info.plist').open('rb') as source:
     app_info = plistlib.load(source)
-if app_info.get('UIDeviceFamily') != [1]:
-    raise SystemExit('Archive must target iPhone only (UIDeviceFamily [1]); check all Runner configurations and rebuild.')
-print(f'PASS: iPhone-only {app_info.get("CFBundleShortVersionString")} ({app_info.get("CFBundleVersion")})')
+baseline = json.loads((root / 'release/ios-device-support-baseline.json').read_text())
+try:
+    verify_device_support(app_info, baseline)
+except ValueError as error:
+    raise SystemExit(str(error))
+print(f'PASS: released device families {baseline["UIDeviceFamily"]} retained in {app_info.get("CFBundleShortVersionString")} ({app_info.get("CFBundleVersion")})')
 
 def run(*args):
     return subprocess.run(args, check=True, capture_output=True, text=True).stdout
@@ -40,6 +44,29 @@ print(f'PASS: {len(icons)} packaged icon renditions are opaque, including the 10
 
 def uuids(path):
     return set(re.findall(r'UUID: ([0-9A-F-]+) \(([^)]+)\)', run('xcrun', 'dwarfdump', '--uuid', str(path))))
+
+watch = app / 'Watch/RecallWatch.app'
+if (root / 'ios/RecallWatch/Info.plist').is_file():
+    if not watch.is_dir():
+        raise SystemExit('Archive is missing its embedded RecallWatch.app.')
+    with (watch / 'Info.plist').open('rb') as source:
+        watch_info = plistlib.load(source)
+    for key in ('CFBundleShortVersionString', 'CFBundleVersion'):
+        if watch_info.get(key) != app_info.get(key):
+            raise SystemExit(f'Watch/iPhone version mismatch: {key}')
+    if (watch_info.get('WKCompanionAppBundleIdentifier') != app_info.get('CFBundleIdentifier')
+            or watch_info.get('CFBundleIdentifier') != 'com.touchmarkdes.recall.watchkitapp'
+            or watch_info.get('UIDeviceFamily') != [4]
+            or watch_info.get('WKApplication') is not True):
+        raise SystemExit('Incorrect embedded Watch companion configuration.')
+    watch_icon = root / 'ios/RecallWatch/Assets.xcassets/AppIcon.appiconset/AppIcon.png'
+    if 'hasAlpha: no' not in run('sips', '-g', 'hasAlpha', str(watch_icon)):
+        raise SystemExit('Watch icon contains an alpha channel.')
+    watch_binary = watch / watch_info['CFBundleExecutable']
+    watch_dwarf = archive / 'dSYMs/RecallWatch.app.dSYM/Contents/Resources/DWARF/RecallWatch'
+    if not watch_dwarf.is_file() or uuids(watch_binary) != uuids(watch_dwarf):
+        raise SystemExit('Watch dSYM is missing or its UUIDs do not match the app.')
+    print(f'PASS: embedded Watch companion matches iPhone version/build, family, icon and native symbols')
 
 framework = app / 'Frameworks/objective_c.framework/objective_c'
 if framework.is_file():

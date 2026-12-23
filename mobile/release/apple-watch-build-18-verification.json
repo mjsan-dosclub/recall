@@ -1,0 +1,26 @@
+{
+  "version": "1.0.10",
+  "build": 18,
+  "verifiedAtUTC": "2026-12-22T17:59:57.143859+00:00",
+  "ipa": "mobile/build/ios/ipa-watch-18/Recall.ipa",
+  "sha256": "cde1ad885672e482fac0765c7ac025fefc1089845bc84389425b1cefcdc48ba4",
+  "releasedDeviceBaseline": "1.0.8 (12)",
+  "UIDeviceFamily": [
+    1,
+    2
+  ],
+  "watchDeviceFamily": [
+    4
+  ],
+  "MinimumOSVersion": "15.0",
+  "UIRequiredDeviceCapabilities": [
+    "arm64"
+  ],
+  "compatibilityRegressionTestsPassed": 4,
+  "archiveAndExport": "passed",
+  "deepSignatureVerification": "passed",
+  "iconsAndSymbols": "passed",
+  "appleServerValidation": "Completed with warnings: iOS 27 SDK required starting April 2027. No blocking errors; 90101 resolved.",
+  "uploadedToTestFlight": false,
+  "invalidBuild17ArchiveRejectedByGuard": true
+}

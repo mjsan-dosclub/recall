@@ -1,0 +1,2 @@
+// Match the containing iPhone build version without linking iPhone Pods.
+#include "Generated.xcconfig"

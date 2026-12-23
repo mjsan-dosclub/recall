@@ -1,0 +1,10 @@
+{
+  "CFBundleIdentifier": "com.touchmarkdes.recall",
+  "releasedVersion": "1.0.8",
+  "releasedBuild": "12",
+  "UIDeviceFamily": [
+    1,
+    2
+  ],
+  "source": "Released build 12 archive, Products/Applications/Runner.app/Info.plist"
+}

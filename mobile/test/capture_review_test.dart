@@ -35,6 +35,31 @@ class CaptureApi extends RecallApi {
 void main() {
   setUpAll(tz_data.initializeTimeZones);
   testWidgets(
+    'Watch dictation opens as an editable draft in the normal review flow',
+    (tester) async {
+      final api = CaptureApi();
+      const dictated = 'Prepare presentation with Arumugam tomorrow';
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CapturePage(
+            api: api,
+            contacts: const [],
+            initialText: dictated,
+            speechInput: FakeSpeech(),
+            onSaved: () async {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(dictated), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('review-details')));
+      await tester.pumpAndSettle();
+      expect(api.notes.single, dictated);
+      expect(find.text('Review note'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+  testWidgets(
     'Stop and review sends the last final words, not an earlier partial',
     (tester) async {
       final engine = FakeSpeech(), api = CaptureApi();

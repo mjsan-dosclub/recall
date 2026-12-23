@@ -306,6 +306,66 @@ class LocalReminders extends ChangeNotifier {
     }
   }
 
+  Future<void> applyWatchAction(
+    String account,
+    RecallAction action,
+    String kind,
+    DateTime requestedAt,
+  ) {
+    _queue = _queue.catchError((_) {}).then((_) async {
+      if (activeAccount != account ||
+          await actionStore.storage.read(
+                key: NotificationActionStore.accountKey,
+              ) !=
+              account) {
+        throw StateError('Open Recall on your iPhone and sync again.');
+      }
+      final payload = ReminderPayload(
+        account,
+        action.id,
+        action.title,
+        action.contactName.isEmpty
+            ? action.title
+            : '${action.contactName}: ${action.title}',
+        action.kind,
+        dueAt: action.dueAt?.toUtc().toIso8601String(),
+      );
+      final previous = await actionStore.read(account, action.id);
+      if (kind == 'complete') {
+        await actionStore.write(payload, {'done': true});
+        action.status = 'done';
+        await plugin.cancel(id: _id(account, action.id));
+      } else {
+        if (previous['done'] == true) {
+          throw StateError('This action is already completed.');
+        }
+        await refreshStatus();
+        if (!enabled || channelBlocked) {
+          throw StateError(
+            'Enable notifications in Recall on your iPhone before snoozing.',
+          );
+        }
+        final at = requestedAt.add(const Duration(minutes: 5));
+        if (!at.isAfter(DateTime.now())) {
+          throw StateError(
+            'That snooze expired while disconnected. Tap snooze again.',
+          );
+        }
+        if (at.isAfter(DateTime.now().add(const Duration(minutes: 6)))) {
+          throw StateError(
+            'The Watch time differs from your iPhone. Sync the clocks and retry.',
+          );
+        }
+        await actionStore.write(payload, {
+          'snoozeAt': at.toUtc().toIso8601String(),
+        });
+        await _schedule(payload, at);
+      }
+      notifyListeners();
+    });
+    return _queue;
+  }
+
   Future<void> sync(String userId, List<RecallAction> actions) {
     if (!ready) return Future.value();
     // Serialize reloads, permission returns, saves and completions.
